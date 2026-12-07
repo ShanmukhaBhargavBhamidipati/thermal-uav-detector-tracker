@@ -1,0 +1,38 @@
+# Python
+__pycache__/
+*.pyc
+.venv/
+.venv_cuda/
+venv/
+
+# Model weights
+*.pt
+*.onnx
+*.engine
+
+# Datasets
+DatasetSplit/
+datasets/
+*.cache
+
+# Generated outputs
+outputs/
+runs/
+
+# IDE
+.vscode/
+.idea/
+
+# Temporary files
+*.part
+*.tmp
+
+# Environment variables
+.env
+
+# OS files
+Thumbs.db
+.DS_Store
+
+# Local test video
+assets/test.mp4

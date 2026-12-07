@@ -1,0 +1,10 @@
+Metric,Current,Previous
+Precision (%),92.2481,89.2007
+Recall (%),89.2586,86.4987
+mAP50 (%),90.9104,88.2085
+mAP50-95 (%),49.5998,47.5983
+True Positives,9282.0,8995.0
+False Positives,780.0,1089.0
+False Negatives,1117.0,1404.0
+Average Inference Time (ms),3.4863,3.515
+Average Latency (ms),5.1389,5.1721
