@@ -4,6 +4,8 @@ import os
 import shutil
 import subprocess
 import sys
+import tempfile
+import time
 import urllib.request
 import venv
 from pathlib import Path
@@ -28,6 +30,11 @@ MODEL_URL = (
 
 MODEL_SHA256 = "3baddb30c3bd5db60b8358a671202d7e1b7c9196207f58ed9cc201001eb621a7"
 
+DOWNLOAD_TIMEOUT = 120
+
+FILE_RETRY_ATTEMPTS = 10
+FILE_RETRY_DELAY = 1.0
+
 
 # PyTorch configuration
 
@@ -40,7 +47,11 @@ CUDA_INDEX = "https://download.pytorch.org/whl/cu132"
 
 def run_command(command):
 
-    subprocess.run([str(arg) for arg in command], cwd=ROOT, check=True)
+    subprocess.run(
+        [str(arg) for arg in command],
+        cwd=ROOT,
+        check=True,
+    )
 
 
 def check_python():
@@ -62,7 +73,11 @@ def detect_nvidia_gpu():
 
     try:
         result = subprocess.run(
-            [executable, "--query-gpu=name", "--format=csv,noheader"],
+            [
+                executable,
+                "--query-gpu=name",
+                "--format=csv,noheader",
+            ],
             capture_output=True,
             text=True,
             timeout=10,
@@ -130,12 +145,17 @@ import ultralytics
 import cv2
 import numpy
 import lap
+import pandas
 
 assert torch.__version__ == '{TORCH_VERSION}+{suffix}'
 assert torchvision.__version__ == '{TORCHVISION_VERSION}+{suffix}'
 """
 
-    result = subprocess.run([str(python), "-c", code], check=False, capture_output=True)
+    result = subprocess.run(
+        [str(python), "-c", code],
+        check=False,
+        capture_output=True,
+    )
 
     return result.returncode == 0
 
@@ -157,7 +177,12 @@ torch.cuda.synchronize(device)
 print(torch.cuda.get_device_name(device))
 """
 
-    result = subprocess.run([str(python), "-c", code], check=False, capture_output=True, text=True)
+    result = subprocess.run(
+        [str(python), "-c", code],
+        check=False,
+        capture_output=True,
+        text=True,
+    )
 
     return result.returncode == 0
 
@@ -241,7 +266,11 @@ def setup_backend(requested_device):
 
             return python, str(gpu_index)
 
-        except (RuntimeError, OSError, subprocess.CalledProcessError) as error:
+        except (
+            RuntimeError,
+            OSError,
+            subprocess.CalledProcessError,
+        ) as error:
             if requested_device is not None:
                 raise RuntimeError(f"Requested GPU unavailable: {error}") from error
 
@@ -261,17 +290,77 @@ def calculate_hash(path):
     sha256 = hashlib.sha256()
 
     with open(path, "rb") as file:
-        for chunk in iter(lambda: file.read(1024 * 1024), b""):
+        for chunk in iter(
+            lambda: file.read(1024 * 1024),
+            b"",
+        ):
             sha256.update(chunk)
 
     return sha256.hexdigest()
 
 
+def replace_with_retry(source, destination):
+    """
+    Rename a temporary file after all file handles are closed.
+
+    Retry temporary permission or sharing violations that
+    can occur on Windows during antivirus scanning.
+    """
+
+    for attempt in range(1, FILE_RETRY_ATTEMPTS + 1):
+        try:
+            source.replace(destination)
+            return
+
+        except PermissionError as error:
+            if attempt == FILE_RETRY_ATTEMPTS:
+                raise RuntimeError(
+                    "Unable to finalize downloaded model. "
+                    "The file may be locked by another process. "
+                    "Close any applications accessing it and retry."
+                ) from error
+
+            print(
+                f"[RETRY] Model file temporarily locked. "
+                f"Attempt {attempt}/{FILE_RETRY_ATTEMPTS}."
+            )
+
+            time.sleep(FILE_RETRY_DELAY)
+
+
+def cleanup_temporary_file(path):
+    """
+    Remove an incomplete download without hiding
+    the original download error.
+    """
+
+    for attempt in range(1, FILE_RETRY_ATTEMPTS + 1):
+        try:
+            path.unlink(missing_ok=True)
+            return
+
+        except PermissionError:
+            if attempt == FILE_RETRY_ATTEMPTS:
+                print(f"[WARNING] Could not remove temporary file: {path}")
+
+                return
+
+            time.sleep(FILE_RETRY_DELAY)
+
+        except OSError as error:
+            print(f"[WARNING] Temporary file cleanup failed: {error}")
+
+            return
+
+
 def ensure_weights():
+
+    # Reuse existing weights only if their checksum is valid.
 
     if WEIGHTS.is_file():
         if calculate_hash(WEIGHTS) == MODEL_SHA256:
             print("[OK] Model weights verified.")
+
             return
 
         raise RuntimeError(
@@ -280,31 +369,64 @@ def ensure_weights():
 
     WEIGHTS.parent.mkdir(parents=True, exist_ok=True)
 
-    temporary = WEIGHTS.with_suffix(".pt.part")
+    temporary = None
 
     print("[DOWNLOAD] Downloading trained model...")
 
     try:
-       with (urllib.request.urlopen(MODEL_URL, timeout=120) as response, open(temporary, "wb") as file):
-        shutil.copyfileobj(response, file)
+        # Create a unique temporary file in the weights directory.
+        # This avoids collisions between separate downloads.
 
-        if calculate_hash(temporary) != MODEL_SHA256:
-            raise RuntimeError("Downloaded model failed integrity verification.")
+        with tempfile.NamedTemporaryFile(
+            mode="wb",
+            prefix="thermal_uav_26n_",
+            suffix=".pt.part",
+            dir=WEIGHTS.parent,
+            delete=False,
+        ) as file:
+            temporary = Path(file.name)
 
-        temporary.replace(WEIGHTS)
+            with urllib.request.urlopen(
+                MODEL_URL,
+                timeout=DOWNLOAD_TIMEOUT,
+            ) as response:
+                shutil.copyfileobj(response, file)
+
+        # IMPORTANT:
+        # Both the network response and temporary file are now closed.
+
+        print("[DOWNLOAD] Download complete.")
+
+        print("[VERIFY] Checking model SHA-256...")
+
+        actual_hash = calculate_hash(temporary)
+
+        if actual_hash != MODEL_SHA256:
+            raise RuntimeError(
+                "Downloaded model failed integrity verification.\n"
+                f"Expected: {MODEL_SHA256}\n"
+                f"Actual:   {actual_hash}"
+            )
+
+        # Rename only after the file has been closed and verified.
+
+        replace_with_retry(temporary, WEIGHTS)
 
         print("[OK] Model downloaded and verified.")
 
     finally:
-        if temporary.exists():
-            temporary.unlink()
+        if temporary is not None:
+            cleanup_temporary_file(temporary)
 
 
 def main():
 
     check_python()
 
-    parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
+    parser = argparse.ArgumentParser(
+        add_help=False,
+        allow_abbrev=False,
+    )
 
     parser.add_argument("--device", default=None)
 
@@ -316,7 +438,16 @@ def main():
 
     print("\n[START] Thermal UAV Detector\n")
 
-    run_command([python, "-m", "src.cli", *remaining, "--device", device])
+    run_command(
+        [
+            python,
+            "-m",
+            "src.cli",
+            *remaining,
+            "--device",
+            device,
+        ]
+    )
 
 
 if __name__ == "__main__":
@@ -325,6 +456,7 @@ if __name__ == "__main__":
 
     except (RuntimeError, OSError) as error:
         print(f"\n[ERROR] {error}", file=sys.stderr)
+
         sys.exit(1)
 
     except subprocess.CalledProcessError as error:
@@ -337,4 +469,5 @@ if __name__ == "__main__":
 
     except KeyboardInterrupt:
         print("\n[STOPPED] Operation cancelled.")
+
         sys.exit(130)
