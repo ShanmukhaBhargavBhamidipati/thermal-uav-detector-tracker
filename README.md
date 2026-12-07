@@ -370,6 +370,18 @@ thermal-uav-detector-tracker/
 
 Model weights, datasets, virtual environments and generated outputs are maintained separately from the Git repository.
 
+## Intended Use
+
+This project is intended for civilian UAV detection,
+academic research, computer vision experimentation,
+and educational and portfolio demonstrations.
+
+The system is not intended for military, warfare,
+weapon targeting, or autonomous engagement applications.
+
+Users are responsible for complying with applicable laws
+and third-party licensing conditions.
+
 ## Acknowledgements
 
 - Ultralytics YOLO26
