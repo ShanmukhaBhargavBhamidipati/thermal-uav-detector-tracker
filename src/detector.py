@@ -9,8 +9,7 @@ WEIGHTS = ROOT / "weights" / "thermal_uav_26n.pt"
 OUTPUTS = ROOT / "outputs"
 
 IMAGE_SIZE = 960
-IMAGE_CONF = 0.3
-VIDEO_CONF = 0.1
+DEFAULT_CONF = 0.30
 
 VIDEO_EXTENSIONS = {".mp4", ".avi", ".mov", ".mkv", ".wmv", ".webm", ".m4v"}
 
@@ -34,7 +33,7 @@ def detect(source, conf=None, device=None):
 
     # Select the default confidence threshold
     if conf is None:
-        conf = VIDEO_CONF if is_video else IMAGE_CONF
+        conf = DEFAULT_CONF
 
     if not 0 <= conf <= 1:
         raise ValueError("Confidence must be between 0 and 1.")

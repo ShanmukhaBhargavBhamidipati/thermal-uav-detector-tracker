@@ -17,7 +17,7 @@ def main():
     )
 
     parser.add_argument(
-        "--conf", type=float, default=None, help="Detection confidence threshold"
+        "--conf", type=float, default=None, help="Detection confidence threshold for images and videos (default: 0.30)"
     )
 
     parser.add_argument(

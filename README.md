@@ -28,7 +28,7 @@ The model is trained on a combined dataset containing single-drone and multi-dro
 | Fused parameters | 2,389,735 |
 | Reported computational complexity | 5.4 GFLOPs |
 | Image confidence threshold | 0.30 |
-| Video confidence threshold | 0.10 |
+| Video confidence threshold | 0.30 |
 | Tracker | BoT-SORT |
 | Model weights | thermal_uav_26n.pt |
 
@@ -85,6 +85,8 @@ py -3.12 run.py --source "path/to/video.mp4"
 Video tracking uses the default BoT-SORT tracker provided by Ultralytics.
 
 ### Custom Confidence Threshold
+
+The default confidence threshold is 0.30 for both image detection and video tracking. Use the `--conf` argument to override this value for either input type.
 
 ```powershell
 py -3.12 run.py --source "path/to/image.jpg" --conf 0.4
@@ -335,7 +337,7 @@ These measurements do not represent complete video tracking throughput.
 - The custom fixed-confidence evaluation retains all 10,399 original annotations to preserve historical experiment consistency.
 - Consequently, standard mAP and custom fixed-confidence metrics use slightly different ground-truth populations.
 - CPU and GPU performance may differ.
-- The default video confidence threshold of 0.10 has not been formally optimized.
+- The default confidence threshold of 0.30 is used for both image detection and video tracking. It was selected through detection experiments; tracking-specific threshold optimization has not been formally evaluated.
 - Tracking IDs may change following occlusion or missed detections.
 - Formal tracking accuracy metrics have not been measured.
 - Live camera inference, TensorRT deployment and embedded-device performance are outside the scope of this release.
