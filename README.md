@@ -156,7 +156,36 @@ DatasetSplit/
 │   └── test/
 └── data.yaml
 ```
+### Dataset Preparation Methodology
 
+The multi-drone dataset was constructed from thermal video sequences and corresponding annotation files obtained from the 4th Anti-UAV Challenge (Track 3).
+
+The preparation pipeline consisted of:
+
+1. Extracting individual frames from the original thermal videos.
+2. Applying temporal subsampling by retaining one frame out of every five frames to reduce temporal redundancy.
+3. Using DINOv3 visual feature representations to construct diverse training, validation and test splits.
+4. Converting the corresponding annotations into YOLO-compatible format.
+5. Combining the processed multi-drone dataset with the non-augmented single-drone thermal dataset.
+
+The resulting combined dataset contains 5,344 images:
+
+| Split | Images |
+|---|---:|
+| Training | 3,744 |
+| Validation | 909 |
+| Testing | 691 |
+| Total | 5,344 |
+
+#### Reproducibility Limitations
+
+The original dataset preparation scripts are no longer available. Consequently, the exact frame selection and DINOv3-based splitting procedure cannot be reproduced directly from this repository.
+
+Training, evaluation and model comparison scripts are provided for users who have access to the prepared dataset.
+
+DINOv3 was used exclusively during dataset preparation and is not required for model inference or tracking.
+
+Sequence-level independence between the dataset splits has not been verified.
 The dataset is not distributed with this repository. Users must obtain the relevant datasets separately under their applicable licensing terms.
 
 ## Training
