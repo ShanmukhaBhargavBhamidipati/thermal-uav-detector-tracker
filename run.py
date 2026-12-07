@@ -22,7 +22,7 @@ WEIGHTS = ROOT / "weights" / "thermal_uav_26n.pt"
 MODEL_URL = (
     "https://github.com/"
     "ShanmukhaBhargavBhamidipati/"
-    "thermal-uav-detector/releases/download/"
+    "thermal-uav-detector-tracker/releases/download/"
     "v1.0.0/thermal_uav_26n.pt"
 )
 

@@ -48,8 +48,8 @@ The CPU implementation has been tested on Windows with Python 3.12.10.
 Clone the repository:
 
 ```powershell
-git clone https://github.com/ShanmukhaBhargavBhamidipati/thermal-uav-detector.git
-cd thermal-uav-detector
+git clone https://github.com/ShanmukhaBhargavBhamidipati/thermal-uav-detector-tracker.git
+cd thermal-uav-detector-tracker
 ```
 
 Run the application:
@@ -314,7 +314,7 @@ These measurements do not represent complete video tracking throughput.
 ## Repository Structure
 
 ```text
-thermal-uav-detector/
+thermal-uav-detector-tracker/
 ├── assets/
 ├── configs/
 │   ├── data.yaml
